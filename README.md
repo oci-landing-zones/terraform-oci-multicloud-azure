@@ -51,6 +51,7 @@ These module automates the provisioning of components for running Oracle Databas
 - [`templates/azapi-oci-network-anchor-quickstart`](templates/azapi-oci-network-anchor-quickstart): Oracle Database@Azure Network Anchor and optional Resource Anchor, resource group, and delegated networking using AzAPI.
 
 ### Autonomous Database
+- [`templates/azapi-oci-adbs-standalone`](templates/azapi-oci-adbs-standalone): Copyable AzAPI template for BYOL editions, GB/TB storage, AJD, and optional long-term backups.
 - `templates/azurerm-oci-adbs-quickstart`: Quickstart OracleDB@Azure (Autonomous Database) with OCI LZ modules (AzureRM)
 
 ### Identity
