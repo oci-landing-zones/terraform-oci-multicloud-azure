@@ -52,22 +52,6 @@ resource "azapi_resource" "autonomous_db" {
 
   lifecycle {
     ignore_changes = all
-    precondition {
-      condition     = var.db_workload != "AJD" || (var.character_set == "AL32UTF8" && var.national_character_set == "AL16UTF16")
-      error_message = "AJD requires the default AL32UTF8 and AL16UTF16 input values; both fields are omitted from the API request."
-    }
-    precondition {
-      condition     = var.database_edition == null || var.license_model == "BringYourOwnLicense"
-      error_message = "An explicit database_edition requires license_model = BringYourOwnLicense."
-    }
-    precondition {
-      condition     = var.db_workload != "AJD" || var.license_model == "LicenseIncluded"
-      error_message = "AJD requires license_model = LicenseIncluded."
-    }
-    precondition {
-      condition     = (var.data_storage_size_in_tbs != null) != (var.data_storage_size_in_gbs != null)
-      error_message = "Set exactly one of data_storage_size_in_tbs or data_storage_size_in_gbs. To use GB, set data_storage_size_in_tbs = null."
-    }
   }
 }
 

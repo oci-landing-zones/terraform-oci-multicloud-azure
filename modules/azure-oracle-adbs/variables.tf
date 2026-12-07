@@ -41,6 +41,14 @@ variable "db_workload" {
   description = "The Autonomous Database workload type. The following values are valid: OLTP, DW, AJD, APEX"
   type        = string
   default     = "DW"
+  validation {
+    condition     = var.db_workload != "AJD" || (var.character_set == "AL32UTF8" && var.national_character_set == "AL16UTF16")
+    error_message = "AJD requires the default AL32UTF8 and AL16UTF16 input values; both fields are omitted from the API request."
+  }
+  validation {
+    condition     = var.db_workload != "AJD" || var.license_model == "LicenseIncluded"
+    error_message = "AJD requires license_model = LicenseIncluded."
+  }
 }
 
 variable "mtls_connection_required" {
@@ -199,6 +207,10 @@ variable "data_storage_size_in_gbs" {
     condition     = var.data_storage_size_in_gbs == null ? true : var.data_storage_size_in_gbs >= 20 && var.data_storage_size_in_gbs <= 393216 && floor(var.data_storage_size_in_gbs) == var.data_storage_size_in_gbs
     error_message = "data_storage_size_in_gbs must be null or an integer from 20 through 393216."
   }
+  validation {
+    condition     = (var.data_storage_size_in_tbs != null) != (var.data_storage_size_in_gbs != null)
+    error_message = "Set exactly one of data_storage_size_in_tbs or data_storage_size_in_gbs. To use GB, set data_storage_size_in_tbs = null."
+  }
 }
 
 
@@ -209,6 +221,10 @@ variable "database_edition" {
   validation {
     condition     = var.database_edition == null ? true : contains(["StandardEdition", "EnterpriseEdition"], var.database_edition)
     error_message = "database_edition must be null, StandardEdition, or EnterpriseEdition."
+  }
+  validation {
+    condition     = var.database_edition == null || var.license_model == "BringYourOwnLicense"
+    error_message = "An explicit database_edition requires license_model = BringYourOwnLicense."
   }
 }
 
