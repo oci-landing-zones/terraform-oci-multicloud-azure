@@ -1,3 +1,20 @@
+locals {
+  storage_properties = var.data_storage_size_in_gbs != null ? {
+    dataStorageSizeInGbs = var.data_storage_size_in_gbs
+    } : {
+    dataStorageSizeInTbs = var.data_storage_size_in_tbs
+  }
+
+  edition_properties = var.database_edition == null ? {} : {
+    databaseEdition = var.database_edition
+  }
+
+  character_set_properties = var.db_workload == "AJD" ? {} : {
+    characterSet  = var.character_set
+    ncharacterSet = var.national_character_set
+  }
+}
+
 # Autonomous Database (Properties are read-only after creation)
 resource "azapi_resource" "autonomous_db" {
   name                      = var.name
@@ -37,16 +54,7 @@ resource "azapi_resource" "autonomous_db" {
       "openMode" : var.open_mode
       "permissionLevel" : var.permission_level
       "whitelistedIps" : var.whitelisted_ips
-      }, var.data_storage_size_in_gbs != null ? {
-      dataStorageSizeInGbs = var.data_storage_size_in_gbs
-      } : {
-      dataStorageSizeInTbs = var.data_storage_size_in_tbs
-      }, var.database_edition == null ? {} : {
-      databaseEdition = var.database_edition
-      }, var.db_workload == "AJD" ? {} : {
-      characterSet  = var.character_set
-      ncharacterSet = var.national_character_set
-    })
+    }, local.storage_properties, local.edition_properties, local.character_set_properties)
   }
   response_export_values = ["id", "properties.ocid", "properties"]
 
