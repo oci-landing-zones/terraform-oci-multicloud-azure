@@ -1,15 +1,34 @@
-location = "germanywestcentral"
+# Copy to terraform.tfvars and select a supported Azure region.
+az_region      = "germanywestcentral"
+resource_group = "rg-oradb"
 
-resource_group = "rg"
-
-virtual_network_name            = "vnet"
+virtual_network_name            = "vnet-oradb"
 virtual_network_address_space   = "10.1.0.0/16"
-delegated_subnet_name           = "delegate"
+delegated_subnet_name           = "delegate-oradb"
 delegated_subnet_address_prefix = "10.1.1.0/24"
 
+name                    = "demodb"
+compute_count           = 2
+data_storage_size_in_tbs = 1
+# Supply TF_VAR_admin_password through protected terminal/pipeline inputs.
 
+# GB storage alternative (set TB to null above):
+# data_storage_size_in_tbs = null
+# data_storage_size_in_gbs = 32
 
-db_name           = "demodb"
-db_admin_password = "*************"
-db_ecpu_count     = 2
-db_storage_in_gb  = 20
+# Explicit BYOL edition:
+# license_model    = "BringYourOwnLicense"
+# database_edition = "StandardEdition"
+
+# AJD alternative (keep default character-set inputs; API fields are omitted):
+# db_workload   = "AJD"
+# license_model = "LicenseIncluded"
+
+# Optional post-create backup schedule:
+# long_term_backup_schedule = {
+#   enabled                  = true
+#   repeat_cadence           = "Monthly"
+#   time_of_backup           = "2027-01-01T02:00:00Z"
+#   retention_period_in_days = 365
+# }
+# Disable with { enabled = false } and apply before removing the schedule input.

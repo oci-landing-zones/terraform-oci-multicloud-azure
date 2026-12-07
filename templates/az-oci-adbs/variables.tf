@@ -104,9 +104,13 @@ variable "compute_model" {
 }
 
 variable "data_storage_size_in_tbs" {
-  description = "The maximum storage that can be allocated for the database, in terabytes."
+  description = "The maximum storage in TB. Set to null when using data_storage_size_in_gbs."
   type        = number
   default     = 1
+  validation {
+    condition     = var.data_storage_size_in_tbs == null ? true : var.data_storage_size_in_tbs >= 1 && var.data_storage_size_in_tbs <= 384 && floor(var.data_storage_size_in_tbs) == var.data_storage_size_in_tbs
+    error_message = "data_storage_size_in_tbs must be null or an integer from 1 through 384."
+  }
 }
 
 variable "auto_scaling_for_storage_enabled" {
@@ -220,4 +224,47 @@ variable "local_adg_auto_failover_max_data_loss_limit" {
   description = "Parameter that allows users to select an acceptable maximum data loss limit in seconds, up to which Automatic Failover will be triggered when necessary for a Local Autonomous Data Guard"
   type        = number
   default     = 0
+}
+
+variable "data_storage_size_in_gbs" {
+  description = "Allocated database storage in GB; requires data_storage_size_in_tbs = null. Confirm service limits and pricing before applying."
+  type        = number
+  default     = null
+  validation {
+    condition     = var.data_storage_size_in_gbs == null ? true : var.data_storage_size_in_gbs >= 20 && var.data_storage_size_in_gbs <= 393216 && floor(var.data_storage_size_in_gbs) == var.data_storage_size_in_gbs
+    error_message = "data_storage_size_in_gbs must be null or an integer from 20 through 393216."
+  }
+}
+
+
+variable "database_edition" {
+  description = "BYOL database edition; null omits databaseEdition and lets the service select its default."
+  type        = string
+  default     = null
+  validation {
+    condition     = var.database_edition == null ? true : contains(["StandardEdition", "EnterpriseEdition"], var.database_edition)
+    error_message = "database_edition must be null, StandardEdition, or EnterpriseEdition."
+  }
+}
+
+
+variable "long_term_backup_schedule" {
+  description = "Optional post-create backup schedule. Set enabled=false and apply to disable; null stops managing it without disabling the service schedule."
+  type = object({
+    enabled                  = optional(bool, true)
+    repeat_cadence           = optional(string)
+    time_of_backup           = optional(string)
+    retention_period_in_days = optional(number)
+  })
+  default = null
+  validation {
+    condition = var.long_term_backup_schedule == null ? true : (
+      !var.long_term_backup_schedule.enabled || (
+        try(contains(["OneTime", "Weekly", "Monthly", "Yearly"], var.long_term_backup_schedule.repeat_cadence), false) &&
+        can(formatdate("YYYY-MM-DD", var.long_term_backup_schedule.time_of_backup)) &&
+        try(var.long_term_backup_schedule.retention_period_in_days >= 90 && var.long_term_backup_schedule.retention_period_in_days <= 2558 && floor(var.long_term_backup_schedule.retention_period_in_days) == var.long_term_backup_schedule.retention_period_in_days, false)
+      )
+    )
+    error_message = "An enabled schedule requires a valid cadence, RFC3339 time_of_backup, and integer retention_period_in_days from 90 through 2558."
+  }
 }

@@ -18,7 +18,7 @@ lifecycle {
 
 Merge this entry into an existing lifecycle block; Terraform permits only one such block per resource. Remove this ignore entry before enabling or changing the schedule again, then configure the complete enabled schedule and apply. Adding the ignore entry before the disabling apply would suppress the requested update.
 
-This module does not currently expose a schedule input. If you add schedule management, place the lifecycle entry on the underlying `azurerm_oracle_autonomous_database` resource; it cannot be set on a module call. For new deployments requiring explicit BYOL edition, GB storage, AJD character-set omission, or backup schedules, use the [standalone AzAPI ADBS template](../../templates/azapi-oci-adbs-standalone).
+This module does not currently expose a schedule input. If you add schedule management, place the lifecycle entry on the underlying `azurerm_oracle_autonomous_database` resource; it cannot be set on a module call. For new deployments requiring explicit BYOL edition, GB storage, AJD character-set omission, or backup schedules, use the [AzAPI ADBS template](../../templates/az-oci-adbs).
 
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
