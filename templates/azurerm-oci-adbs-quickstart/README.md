@@ -10,6 +10,23 @@ This is a Terraform Template for provisioning Oracle Database@Azure with the fol
 > [!NOTE]  
 > This template involving Azure Verified Modules (AVM) which [require Terraform 1.9](https://github.com/Azure/terraform-azurerm-avm-res-oracledatabase-cloudvmcluster/blob/main/terraform.tf) and does not support OpenTofu (which [support up to Terraform 1.8](https://opentofu.org/docs/intro/migration/terraform-1.8/) at the moment).
 
+
+## Disabling long-term backups
+
+For an AzureRM resource configured with `long_term_backup_schedule`, disabling a schedule can produce a persistent diff because the service stops returning the deleted schedule. [The AzureRM maintainer recommends a lifecycle workaround](https://github.com/hashicorp/terraform-provider-azurerm/pull/33875#pullrequestreview-5947711974).
+
+First set `enabled = false` in the resource's existing `long_term_backup_schedule` block and apply so the disable request reaches the service. After confirming it is disabled, add only `long_term_backup_schedule` to that resource's existing `lifecycle.ignore_changes` list:
+
+```hcl
+lifecycle {
+  ignore_changes = [long_term_backup_schedule]
+}
+```
+
+Merge this entry into an existing lifecycle block; Terraform permits only one such block per resource. Remove this ignore entry before enabling or changing the schedule again, then configure the complete enabled schedule and apply. Adding the ignore entry before the disabling apply would suppress the requested update.
+
+The underlying module does not currently expose a schedule input. If you add schedule management, place the lifecycle entry on the underlying `azurerm_oracle_autonomous_database` resource; it cannot be set on a module call. For new deployments requiring explicit BYOL edition, GB storage, AJD character-set omission, or backup schedules, use the [AzAPI ADBS template](../../templates/az-oci-adbs).
+
 <!-- BEGIN_TF_DOCS -->
 ## Requirements
 

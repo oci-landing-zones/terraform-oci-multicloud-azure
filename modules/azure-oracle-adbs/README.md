@@ -9,9 +9,65 @@ Terraform module for **Oracle Autonomous Database Serverless (ADB-S)** , Creates
 
 ## Pre-requisites
 
-A virtual network with subnet delegated to `Oracle.Database/networkAttachment` present in targetted subscription.
+A virtual network with subnet delegated to `Oracle.Database/networkAttachments` present in targetted subscription.
+
+## Optional database properties
+
+This existing AzAPI module/template uses `Oracle.Database/autonomousDatabases@2025-09-01` and requires Terraform >= 1.9, < 2.0 and AzAPI 2.x. The default workload (`DW`), license (`BringYourOwnLicense`), storage (1 TB), ECPU settings, resource addresses, and output names are retained.
+
+The database resource retains its existing `lifecycle.ignore_changes = all`: database properties, including edition, storage, and character sets, are applied at creation and input changes do not update an existing database. This change does not migrate an AzureRM-managed database. Existing AzAPI states keep the same resource address; back up state, follow the [AzAPI 2.0 upgrade guide](https://registry.terraform.io/providers/Azure/azapi/latest/docs/guides/2.0-upgrade-guide) if upgrading from 1.x, and review your plan before applying. The optional backup action below runs separately from that lifecycle policy.
+
+Set these values in your existing template tfvars file (or pass them as module inputs). The examples are alternatives:
+
+```hcl
+# Use GB instead of the default TB value; exactly one unit is required.
+data_storage_size_in_tbs = null
+data_storage_size_in_gbs = 32
+```
+
+GB storage accepts integers from 20–393216; TB storage accepts integers from 1–384, subject to regional/workload service limits.
+
+```hcl
+# Explicit edition is supported with BYOL only; null uses the service default.
+license_model    = "BringYourOwnLicense"
+database_edition = "StandardEdition" # or EnterpriseEdition
+```
+
+```hcl
+# AJD requires LicenseIncluded instead of this template's BYOL default.
+db_workload   = "AJD"
+license_model = "LicenseIncluded"
+```
+
+AJD accepts the existing `character_set = "AL32UTF8"` and `national_character_set = "AL16UTF16"` defaults, but omits both `characterSet` and `ncharacterSet` from its create payload. Unsupported custom AJD character-set values fail planning. Other workloads keep sending the configured character sets. See [AzureRM PR #33792](https://github.com/hashicorp/terraform-provider-azurerm/pull/33792) for the provider issue.
+
+### Long-term backup schedules
+
+The optional `long_term_backup_schedule` input sends a separate PATCH after the database becomes available. It is not included in the create request:
+
+```hcl
+long_term_backup_schedule = {
+  enabled                  = true
+  repeat_cadence           = "Monthly"
+  time_of_backup           = "2027-01-01T02:00:00Z"
+  retention_period_in_days = 365
+}
+```
+
+Cadence is `OneTime`, `Weekly`, `Monthly`, or `Yearly`; retention is 90–2558 days. To disable, set `long_term_backup_schedule = { enabled = false }` and apply. To re-enable, provide the complete enabled object and apply. A disabled request contains only `isDisabled = true` within the schedule.
+
+The `azapi_resource_action.long_term_backup_schedule` action records requests without refreshing the schedule from GET, so missing disabled-schedule readback does not create a diff. It does not detect external schedule changes. Changing the input sends another PATCH; to resend unchanged inputs deliberately, use Terraform's `-replace` option for the action's full address (for this template: `module.azure-oracle-adbs.azapi_resource_action.long_term_backup_schedule[0]`). Review the plan before applying.
+
+The default `null` means no action. Setting the input back to `null` removes the action without disabling an existing service schedule. Disable and apply first if the schedule should stop. Destroying the action also does not undo its changes; see the [AzAPI action documentation](https://registry.terraform.io/providers/Azure/azapi/latest/docs/resources/resource_action).
 
 <!-- BEGIN_TF_DOCS -->
+
+## Requirements
+
+| Name | Version |
+| --- | --- |
+| Terraform | >= 1.9, < 2.0 |
+| AzAPI | ~> 2.0 |
 
 ## Providers
 
@@ -22,6 +78,8 @@ A virtual network with subnet delegated to `Oracle.Database/networkAttachment` p
 | <a name="provider_null"></a> [null](#provider\_null) | n/a |
 
 ## Resources
+
+The optional `azapi_resource_action.long_term_backup_schedule` sends schedule PATCH requests.
 
 | Name | Type |
 |------|------|
@@ -43,7 +101,10 @@ A virtual network with subnet delegated to `Oracle.Database/networkAttachment` p
 | <a name="input_compute_count"></a> [compute\_count](#input\_compute\_count) | The compute amount (CPUs) available to the database. Minimum and maximum values depend on the compute model and whether the database is an Autonomous Database Serverless instance or an Autonomous Database on Dedicated Exadata Infrastructure. For an Autonomous Database Serverless instance, the ECPU compute model requires a minimum value of one, for databases in the elastic resource pool and minimum value of two, otherwise. Required when using the computeModel parameter. When using cpuCoreCount parameter, it is an error to specify computeCount to a non-null value. Providing computeModel and computeCount is the preferred method for both OCPU and ECPU. | `number` | `2` | no |
 | <a name="input_compute_model"></a> [compute\_model](#input\_compute\_model) | The compute model of the Autonomous Database. This is required if using the computeCount parameter. If using cpuCoreCount then it is an error to specify computeModel to a non-null value. ECPU compute model is the recommended model and OCPU compute model is legacy. | `string` | `"ECPU"` | no |
 | <a name="input_customer_contacts"></a> [customer\_contacts](#input\_customer\_contacts) | The email address used by Oracle to send notifications regarding databases and infrastructure. Provide up to 10 unique maintenance contact email addresses. | <pre>list(object({<br/>    email = string<br/>  }))</pre> | `[]` | no |
-| <a name="input_data_storage_size_in_tbs"></a> [data\_storage\_size\_in\_tbs](#input\_data\_storage\_size\_in\_tbs) | The maximum storage that can be allocated for the database, in terabytes. | `number` | `1` | no |
+| <a name="input_data_storage_size_in_gbs"></a> [data\_storage\_size\_in\_gbs](#input\_data\_storage\_size\_in\_gbs) | Storage in GB; requires data_storage_size_in_tbs = null. | `number` | `null` | no |
+| <a name="input_database_edition"></a> [database\_edition](#input\_database\_edition) | BYOL edition: StandardEdition or EnterpriseEdition; null uses service default. | `string` | `null` | no |
+| <a name="input_long_term_backup_schedule"></a> [long\_term\_backup\_schedule](#input\_long\_term\_backup\_schedule) | Optional post-create schedule; see examples above. | `object({ enabled = optional(bool, true), repeat_cadence = optional(string), time_of_backup = optional(string), retention_period_in_days = optional(number) })` | `null` | no |
+| <a name="input_data_storage_size_in_tbs"></a> [data\_storage\_size\_in\_tbs](#input\_data\_storage\_size\_in\_tbs) | The maximum storage in TB. Set to null when using data_storage_size_in_gbs. | `number` | `1` | no |
 | <a name="input_db_resource_group"></a> [db\_resource\_group](#input\_db\_resource\_group) | Autonomous Database resource group name | `string` | n/a | yes |
 | <a name="input_db_version"></a> [db\_version](#input\_db\_version) | A valid Oracle Database version for Autonomous Database. | `string` | `"23ai"` | no |
 | <a name="input_db_workload"></a> [db\_workload](#input\_db\_workload) | The Autonomous Database workload type. The following values are valid: OLTP, DW, AJD, APEX | `string` | `"DW"` | no |
